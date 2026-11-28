@@ -83,6 +83,11 @@ const obtenerTextoMensaje = (message) => {
   return "";
 };
 
+const esMensajeNoDisponible = (message) =>
+  message.type === "unsupported" ||
+  (Array.isArray(message.errors) &&
+    message.errors.some((error) => error.code === 131060));
+
 const normalizarHistorial = (historial) =>
   (Array.isArray(historial) ? historial : [])
     .filter(
@@ -429,8 +434,12 @@ const enviarMensaje = async (destinatario, texto) => {
 
   const result = await response.json();
   if (!response.ok) {
-    const detail = result.error?.message || `HTTP ${response.status}`;
-    throw new Error(`Meta rechazó el mensaje de WhatsApp: ${detail}`);
+    const metaError = result.error || {};
+    const detail = metaError.message || `HTTP ${response.status}`;
+    const error = new Error(`Meta rechazó el mensaje de WhatsApp: ${detail}`);
+    error.code = metaError.code || null;
+    error.details = metaError.error_data?.details || null;
+    throw error;
   }
 
   console.info("Mensaje de WhatsApp enviado", {
@@ -485,16 +494,31 @@ const procesarMensaje = async (message) => {
       from: enmascararTelefono(destinatario),
       type: message.type,
       hasText: Boolean(texto),
+      errors:
+        message.errors?.map((error) => ({
+          code: error.code,
+          title: error.title,
+        })) || [],
+      unsupported: message.unsupported?.type || null,
     });
 
     const respuesta = texto
       ? await responderMensaje(texto, destinatario)
-      : "Por ahora puedo leer mensajes de texto 😊. Escríbeme *menú* para ver las opciones disponibles o cuéntame qué se te antoja.";
+      : esMensajeNoDisponible(message)
+        ? "No pude leer tu último mensaje 😅. A veces WhatsApp no comparte el contenido con el bot; ¿me lo puedes reenviar como texto?"
+        : "Por ahora puedo leer mensajes de texto 😊. Escríbeme *menú* para ver las opciones disponibles o cuéntame qué se te antoja.";
 
     await enviarMensaje(destinatario, respuesta);
     await actualizarEstadoMensaje(messageId, "processed");
   } catch (error) {
     await actualizarEstadoMensaje(messageId, "failed");
+    console.error("No se pudo responder el mensaje de WhatsApp", {
+      id: messageId,
+      to: enmascararTelefono(destinatario),
+      code: error.code || null,
+      details: error.details || null,
+      message: error.message,
+    });
     throw error;
   }
 };

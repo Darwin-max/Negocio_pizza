@@ -39,11 +39,15 @@ const recibirWebhook = async (req, res) => {
     0
   );
 
+  const metadata = req.body?.entry?.[0]?.changes?.[0]?.value?.metadata;
+
   console.info("Webhook de WhatsApp recibido", {
     object: req.body?.object || null,
     messageCount,
     statusCount,
     signaturePresent: Boolean(signature),
+    phoneNumberId: metadata?.phone_number_id || null,
+    displayPhoneNumber: metadata?.display_phone_number || null,
   });
 
   if (!appSecret) {
