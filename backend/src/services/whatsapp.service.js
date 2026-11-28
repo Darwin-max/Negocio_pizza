@@ -11,6 +11,9 @@ const {
 const bloqueosConversacion = new Map();
 const maximoMensajesHistorial = 12;
 
+const enmascararTelefono = (telefono) =>
+  String(telefono || "").replace(/\d(?=\d{4})/g, "*");
+
 const formatearPrecio = (precio) =>
   `$${Number(precio).toLocaleString("es-CO")}`;
 
@@ -429,6 +432,12 @@ const enviarMensaje = async (destinatario, texto) => {
     const detail = result.error?.message || `HTTP ${response.status}`;
     throw new Error(`Meta rechazó el mensaje de WhatsApp: ${detail}`);
   }
+
+  console.info("Mensaje de WhatsApp enviado", {
+    to: enmascararTelefono(destinatario),
+    messageId: result.messages?.[0]?.id || null,
+    length: texto.length,
+  });
 };
 
 const reservarMensaje = async (messageId) => {
@@ -464,10 +473,20 @@ const procesarMensaje = async (message) => {
   if (!messageId || !destinatario) return;
 
   const reservado = await reservarMensaje(messageId);
-  if (!reservado) return;
+  if (!reservado) {
+    console.info("Mensaje de WhatsApp duplicado ignorado", { id: messageId });
+    return;
+  }
 
   try {
     const texto = obtenerTextoMensaje(message);
+    console.info("Mensaje de WhatsApp recibido", {
+      id: messageId,
+      from: enmascararTelefono(destinatario),
+      type: message.type,
+      hasText: Boolean(texto),
+    });
+
     const respuesta = texto
       ? await responderMensaje(texto, destinatario)
       : "Por ahora puedo leer mensajes de texto 😊. Escríbeme *menú* para ver las opciones disponibles o cuéntame qué se te antoja.";
@@ -481,11 +500,29 @@ const procesarMensaje = async (message) => {
 };
 
 const procesarWebhook = async (payload) => {
-  const messages = (payload.entry || []).flatMap((entry) =>
-    (entry.changes || []).flatMap(
-      (change) => change.value?.messages || []
-    )
+  const changes = (payload.entry || []).flatMap(
+    (entry) => entry.changes || []
   );
+  const messages = changes.flatMap(
+    (change) => change.value?.messages || []
+  );
+  const statuses = changes.flatMap(
+    (change) => change.value?.statuses || []
+  );
+
+  for (const status of statuses) {
+    console.info("Estado de mensaje de WhatsApp", {
+      id: status.id,
+      status: status.status,
+      recipient: enmascararTelefono(status.recipient_id),
+      errors:
+        status.errors?.map((error) => ({
+          code: error.code,
+          title: error.title,
+          message: error.message,
+        })) || [],
+    });
+  }
 
   for (const message of messages) {
     await procesarMensaje(message);

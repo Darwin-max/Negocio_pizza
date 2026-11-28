@@ -29,10 +29,20 @@ const recibirWebhook = async (req, res) => {
       ),
     0
   );
+  const statusCount = (req.body?.entry || []).reduce(
+    (total, entry) =>
+      total +
+      (entry.changes || []).reduce(
+        (count, change) => count + (change.value?.statuses || []).length,
+        0
+      ),
+    0
+  );
 
   console.info("Webhook de WhatsApp recibido", {
     object: req.body?.object || null,
     messageCount,
+    statusCount,
     signaturePresent: Boolean(signature),
   });
 
