@@ -1,34 +1,38 @@
 [
   {
     "id": 1,
-    "nombre": "Margarita",
-    "descripcion": "Salsa de tomate, mozzarella fresca, albahaca y aceite de oliva.",
-    "precio": "28000.00",
-    "imagen_url": "https://cdn.phototourl.com/free/2026-09-07-b35015f9-5802-479a-b957-88c23d3bc54c.jpg",
+    "nombre": "Mexicana familiar",
+    "descripcion": "Queso mozzarella, carne molida sazonada, frijol, pimentón de colores y jalapeño en rodajas.",
+    "precio": "40000.00",
+    "imagen_url": "",
+    "categoria": "Pizzas",
     "disponible": true
   },
   {
     "id": 2,
-    "nombre": "Pepperoni",
-    "descripcion": "Mozzarella, salsa de tomate y pepperoni crujiente.",
-    "precio": "32000.00",
+    "nombre": "Pepperoni familiar",
+    "descripcion": "Queso mozzarella, pepperoni y albahaca",
+    "precio": "35000.00",
     "imagen_url": "https://cdn.phototourl.com/free/2026-09-07-ff80d755-69e0-41a5-a05d-957b953a4062.jpg",
+    "categoria": "Pizzas",
     "disponible": true
   },
   {
     "id": 3,
-    "nombre": "Hawaiana",
-    "descripcion": "Jamón, piña, mozzarella y salsa de tomate.",
-    "precio": "31000.00",
+    "nombre": "Hawaiana familiar",
+    "descripcion": "Queso mozzarella, piña en cubos y jamón ahumado",
+    "precio": "30000.00",
     "imagen_url": "https://cdn.phototourl.com/free/2026-09-07-54037523-01a1-4be0-9fdc-d88c19de9634.jpg",
+    "categoria": "Pizzas",
     "disponible": true
   },
   {
     "id": 4,
-    "nombre": "Cuatro quesos",
-    "descripcion": "Mozzarella, parmesano, gorgonzola y queso crema.",
-    "precio": "34000.00",
-    "imagen_url": "https://cdn.phototourl.com/free/2026-09-07-ed05b62a-9488-42e5-9e1e-bde937888be4.jpg",
+    "nombre": "De la casa familiar",
+    "descripcion": "Queso mozzarella, carne, chorizo artesanal, cebolla caramelizada y huevo de codorniz",
+    "precio": "40000.00",
+    "imagen_url": "",
+    "categoria": "Pizzas",
     "disponible": true
   },
   {
@@ -37,6 +41,106 @@
     "descripcion": "Pollo, salsa BBQ, cebolla morada y mozzarella.",
     "precio": "36000.00",
     "imagen_url": "https://cdn.phototourl.com/free/2026-09-07-ab0433f0-a92a-4bd1-8a95-be575dfdb712.jpg",
+    "categoria": "Pizzas",
+    "disponible": false
+  },
+  {
+    "id": 6,
+    "nombre": "Maracumango",
+    "descripcion": "Combina el sabor ácido del maracuyá con la dulzura del mango.",
+    "precio": "12000.00",
+    "imagen_url": "",
+    "categoria": "Bebidas",
+    "disponible": false
+  },
+  {
+    "id": 7,
+    "nombre": "Champiñón y pollo familiar",
+    "descripcion": "Queso mozzarella, champiñones frescos laminados y pollo.",
+    "precio": "35000.00",
+    "imagen_url": "",
+    "categoria": "Pizzas",
+    "disponible": true
+  },
+  {
+    "id": 8,
+    "nombre": "Combo Fuego y Hielo",
+    "descripcion": "Ponle picante a tu antojo con el combo más explosivo de El Callejón.",
+    "precio": "45000.00",
+    "imagen_url": "",
+    "categoria": "Combos",
+    "disponible": true
+  },
+  {
+    "id": 9,
+    "nombre": "Mojito de maracuyá",
+    "descripcion": "Pulpa natural de maracuyá, hojas de hierbabuena fresca, zumo de limón, soda y hielo triturado.",
+    "precio": "7000.00",
+    "imagen_url": "",
+    "categoria": "Bebidas",
+    "disponible": true
+  },
+  {
+    "id": 10,
+    "nombre": "Mojito de Frutos rojos",
+    "descripcion": "Pulpa de frutos rojos, hojas de hierbabuena fresca, zumo de limón, soda y hielo triturado.",
+    "precio": "7000.00",
+    "imagen_url": "",
+    "categoria": "Bebidas",
+    "disponible": true
+  },
+  {
+    "id": 11,
+    "nombre": "Mojito Tradicional",
+    "descripcion": "Zumo natural de limón, hojas frescas de hierbabuena, toque dulce, soda y hielo triturado.",
+    "precio": "5000.00",
+    "imagen_url": "",
+    "categoria": "Bebidas",
+    "disponible": true
+  },
+  {
+    "id": 12,
+    "nombre": "Hawaiana personal",
+    "descripcion": "Queso mozzarella, piña en cubos y jamón ahumado",
+    "precio": "10000.00",
+    "imagen_url": "https://cdn.phototourl.com/free/2026-09-07-54037523-01a1-4be0-9fdc-d88c19de9634.jpg",
+    "categoria": "Pizzas",
+    "disponible": true
+  },
+  {
+    "id": 13,
+    "nombre": "Champiñón y pollo personal",
+    "descripcion": "Queso mozzarella, champiñones frescos laminados y pollo.",
+    "precio": "12000.00",
+    "imagen_url": "",
+    "categoria": "Pizzas",
+    "disponible": true
+  },
+  {
+    "id": 14,
+    "nombre": "Mexicana personal",
+    "descripcion": "Queso mozzarella, carne molida sazonada, frijol, pimentón de colores y jalapeño en rodajas.",
+    "precio": "15000.00",
+    "imagen_url": "",
+    "categoria": "Pizzas",
+    "disponible": true
+  },
+  {
+    "id": 15,
+    "nombre": "Pepperoni personal",
+    "descripcion": "Queso mozzarella, pepperoni y albahaca",
+    "precio": "12000.00",
+    "imagen_url": "https://cdn.phototourl.com/free/2026-09-07-ff80d755-69e0-41a5-a05d-957b953a4062.jpg",
+    "categoria": "Pizzas",
+    "disponible": true
+  },
+  {
+    "id": 16,
+    "nombre": "De la casa personal",
+    "descripcion": "Queso mozzarella, carne, chorizo artesanal, cebolla caramelizada y huevo de codorniz",
+    "precio": "15000.00",
+    "imagen_url": "",
+    "categoria": "Pizzas",
     "disponible": true
   }
 ]

@@ -551,3 +551,109 @@ test("registra una solicitud de salsa aunque todavía no haya productos", () => 
   assert.match(resultado.pedido.notas.join(" "), /Salsa adicional/);
   assert.match(resultado.respuesta, /tienen costo|el equipo confirma el valor/i);
 });
+
+const pizzasConPresentaciones = [
+  {
+    id: 1,
+    nombre: "Hawaiana familiar",
+    descripcion: "Queso mozzarella, piña en cubos y jamón ahumado",
+    precio: 30000,
+    stock: 10,
+    activo: true,
+  },
+  {
+    id: 2,
+    nombre: "Hawaiana personal",
+    descripcion: "Queso mozzarella, piña en cubos y jamón ahumado",
+    precio: 10000,
+    stock: 10,
+    activo: true,
+  },
+  {
+    id: 3,
+    nombre: "Pepperoni familiar",
+    descripcion: "Queso mozzarella, pepperoni y albahaca",
+    precio: 35000,
+    stock: 10,
+    activo: true,
+  },
+  {
+    id: 4,
+    nombre: "Pepperoni personal",
+    descripcion: "Queso mozzarella, pepperoni y albahaca",
+    precio: 12000,
+    stock: 10,
+    activo: true,
+  },
+];
+
+test("distingue la presentación personal al armar el pedido", () => {
+  const resultado = procesarConversacion(
+    "una hawaiana personal",
+    pizzasConPresentaciones
+  );
+
+  assert.equal(resultado.accion, "guardar");
+  assert.deepEqual(resultado.pedido.items, [{ pizza_id: 2, cantidad: 1 }]);
+  assert.match(resultado.respuesta, /Hawaiana personal/);
+  assert.match(resultado.respuesta, /\$10\.000/);
+});
+
+test("toma la presentación familiar por defecto si no se especifica", () => {
+  const resultado = procesarConversacion(
+    "dos hawaianas",
+    pizzasConPresentaciones
+  );
+
+  assert.deepEqual(resultado.pedido.items, [{ pizza_id: 1, cantidad: 2 }]);
+  assert.match(resultado.respuesta, /Hawaiana familiar/);
+});
+
+test("respeta el tamaño de cada producto en un pedido combinado", () => {
+  const resultado = procesarConversacion(
+    "una hawaiana personal y una pepperoni familiar",
+    pizzasConPresentaciones
+  );
+
+  const items = [...resultado.pedido.items].sort(
+    (a, b) => a.pizza_id - b.pizza_id
+  );
+  assert.deepEqual(items, [
+    { pizza_id: 2, cantidad: 1 },
+    { pizza_id: 3, cantidad: 1 },
+  ]);
+});
+
+test("no aplica el tamaño de un producto al siguiente", () => {
+  const resultado = procesarConversacion(
+    "hawaiana personal y pepperoni",
+    pizzasConPresentaciones
+  );
+
+  const items = [...resultado.pedido.items].sort(
+    (a, b) => a.pizza_id - b.pizza_id
+  );
+  assert.deepEqual(items, [
+    { pizza_id: 2, cantidad: 1 },
+    { pizza_id: 3, cantidad: 1 },
+  ]);
+});
+
+test("no agrega todas las presentaciones cuando solo dicen personal", () => {
+  const resultado = procesarConversacion("personal", pizzasConPresentaciones);
+
+  assert.equal(resultado.accion, "ninguna");
+  assert.equal(resultado.pedido, null);
+  assert.match(resultado.respuesta, /Presentaciones/);
+  assert.match(resultado.respuesta, /familiar.*personal/);
+});
+
+test("responde la disponibilidad de una presentación concreta", () => {
+  const reply = respuestaAutomatica(
+    "¿Tienen hawaiana personal?",
+    pizzasConPresentaciones
+  );
+
+  assert.match(reply, /Hawaiana personal/);
+  assert.match(reply, /\$10\.000/);
+});

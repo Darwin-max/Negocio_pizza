@@ -34,7 +34,14 @@ const obtenerDisponiblesCliente = async () => {
         ELSE false
       END AS disponible
     FROM pizzas
-    ORDER BY id ASC
+    ORDER BY
+      CASE LOWER(categoria)
+        WHEN 'pizzas' THEN 0
+        WHEN 'bebidas' THEN 1
+        WHEN 'combos' THEN 2
+        ELSE 3
+      END,
+      id ASC
   `);
 
   return result.rows;

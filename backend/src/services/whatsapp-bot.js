@@ -128,7 +128,12 @@ const encontrarPizza = (mensaje, pizzas) => {
 
     const palabras = nombre
       .split(" ")
-      .filter((palabra) => palabra.length > 2 && palabra !== "pizza");
+      .filter(
+        (palabra) =>
+          palabra.length > 2 &&
+          palabra !== "pizza" &&
+          !esPalabraDeTamano(palabra)
+      );
     const puntaje = palabras.filter((palabra) => texto.includes(palabra)).length;
 
     if (puntaje > mejorPuntaje) {
@@ -278,6 +283,30 @@ const responderIdentidad = () =>
 const responderAsesor = () =>
   "Claro. Cuéntame tu duda o déjame los datos de tu pedido y el equipo te responde por aquí lo antes posible. Mientras tanto, también puedo ayudarte con el menú y disponibilidad.";
 
+const esPalabraDeTamano = (palabra) =>
+  palabra === "personal" || palabra === "familiar";
+
+const baseProducto = (nombre) =>
+  normalizar(nombre)
+    .replace(/\b(familiar|personal)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const tamanoCerca = (texto, indice, coincidencia) => {
+  const antes = texto.slice(0, indice).trimEnd();
+  const despues = texto.slice(indice + coincidencia.length).trimStart();
+  const palabraAntes = antes.split(/\s+/).pop();
+  const palabraDespues = despues.split(/\s+/)[0];
+
+  if (palabraDespues === "personal" || palabraAntes === "personal") {
+    return "personal";
+  }
+  if (palabraDespues === "familiar" || palabraAntes === "familiar") {
+    return "familiar";
+  }
+  return null;
+};
+
 const cantidadAntesDe = (texto, indice) => {
   const antes = texto.slice(Math.max(0, indice - 28), indice);
   const coincidencia = antes.match(
@@ -340,28 +369,68 @@ const detectarPizzasEnMensaje = (mensaje, pizzas) => {
   if (seleccionNumerica) return seleccionNumerica.coincidencias;
 
   const texto = normalizar(mensaje);
-  const encontradas = [];
   const ordenadas = [...pizzas].sort(
     (a, b) => normalizar(b.nombre).length - normalizar(a.nombre).length
   );
+  const candidatas = [];
 
   for (const pizza of ordenadas) {
     const nombre = normalizar(pizza.nombre);
+    let coincidencia = nombre;
     let indice = texto.indexOf(nombre);
 
     if (indice === -1) {
       const palabras = nombre
         .split(" ")
-        .filter((palabra) => palabra.length > 2 && palabra !== "pizza");
+        .filter(
+          (palabra) =>
+            palabra.length > 2 &&
+            palabra !== "pizza" &&
+            !esPalabraDeTamano(palabra)
+        );
       const palabra = palabras.find((item) => texto.includes(item));
       if (!palabra) continue;
       indice = texto.indexOf(palabra);
+      coincidencia = palabra;
     }
 
-    if (!encontradas.some((item) => item.pizza.id === pizza.id)) {
+    candidatas.push({
+      pizza,
+      indice,
+      cantidad: cantidadAntesDe(texto, indice),
+      tamano: tamanoCerca(texto, indice, coincidencia),
+    });
+  }
+
+  const grupos = new Map();
+  for (const candidata of candidatas) {
+    const base = baseProducto(candidata.pizza.nombre);
+    const grupo = grupos.get(base) || [];
+    grupo.push(candidata);
+    grupos.set(base, grupo);
+  }
+
+  const encontradas = [];
+  for (const grupo of grupos.values()) {
+    const personal = grupo.find((item) =>
+      normalizar(item.pizza.nombre).includes("personal")
+    );
+    const familiar = grupo.find(
+      (item) => !normalizar(item.pizza.nombre).includes("personal")
+    );
+    const pidePersonal = grupo.some((item) => item.tamano === "personal");
+    const pideFamiliar = grupo.some((item) => item.tamano === "familiar");
+
+    const elegida =
+      (pidePersonal && personal) ||
+      (pideFamiliar && familiar) ||
+      familiar ||
+      personal;
+
+    if (elegida) {
       encontradas.push({
-        pizza,
-        cantidad: cantidadAntesDe(texto, indice),
+        pizza: elegida.pizza,
+        cantidad: elegida.cantidad,
       });
     }
   }

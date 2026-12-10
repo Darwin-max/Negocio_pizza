@@ -187,6 +187,9 @@ async function initDb() {
       WHERE NOT EXISTS (SELECT 1 FROM pizzas LIMIT 1);
     `);
 
+    // Migración de una sola vez: presentaciones familiar y personal de la carta.
+    await aplicarMenuConPresentaciones(client);
+
     console.log("Base de datos inicializada correctamente");
   } catch (err) {
     console.error("Error al inicializar la base de datos:", err);
@@ -194,6 +197,129 @@ async function initDb() {
   } finally {
     client.release();
   }
+}
+
+async function aplicarMenuConPresentaciones(client) {
+  const marca = "menu_presentaciones_pizzas_v1";
+  const yaAplicado = await client.query(
+    "SELECT 1 FROM configuracion WHERE clave = $1",
+    [marca]
+  );
+
+  if (yaAplicado.rowCount > 0) return;
+
+  const renombres = [
+    ["Hawaiana", "Hawaiana familiar"],
+    ["Pepperoni", "Pepperoni familiar"],
+    ["Pizza mexicana", "Mexicana familiar"],
+    ["Mexicana", "Mexicana familiar"],
+    ["De la casa", "De la casa familiar"],
+    ["Pizza champiñones", "Champiñón y pollo familiar"],
+    ["Champiñón y pollo", "Champiñón y pollo familiar"],
+  ];
+
+  for (const [anterior, nuevo] of renombres) {
+    await client.query(
+      `UPDATE pizzas
+       SET nombre = $1::varchar, updated_at = CURRENT_TIMESTAMP
+       WHERE nombre = $2::varchar
+         AND NOT EXISTS (SELECT 1 FROM pizzas WHERE nombre = $1::varchar)`,
+      [nuevo, anterior]
+    );
+  }
+
+  const pizzasFamiliar = [
+    {
+      nombre: "Hawaiana familiar",
+      descripcion: "Queso mozzarella, piña en cubos y jamón ahumado",
+      precio: 30000,
+    },
+    {
+      nombre: "Champiñón y pollo familiar",
+      descripcion:
+        "Queso mozzarella, champiñones frescos laminados y pollo.",
+      precio: 35000,
+    },
+    {
+      nombre: "Mexicana familiar",
+      descripcion:
+        "Queso mozzarella, carne molida sazonada, frijol, pimentón de colores y jalapeño en rodajas.",
+      precio: 40000,
+    },
+    {
+      nombre: "Pepperoni familiar",
+      descripcion: "Queso mozzarella, pepperoni y albahaca",
+      precio: 35000,
+    },
+    {
+      nombre: "De la casa familiar",
+      descripcion:
+        "Queso mozzarella, carne, chorizo artesanal, cebolla caramelizada y huevo de codorniz",
+      precio: 40000,
+    },
+  ];
+
+  // Crea las familiares que falten y alinea sus precios con la carta física.
+  for (const pizza of pizzasFamiliar) {
+    await client.query(
+      `INSERT INTO pizzas (nombre, descripcion, precio, stock, categoria, activo)
+       SELECT $1::varchar, $2::text, $3::numeric, 20, 'Pizzas', TRUE
+       WHERE NOT EXISTS (SELECT 1 FROM pizzas WHERE nombre = $1::varchar)`,
+      [pizza.nombre, pizza.descripcion, pizza.precio]
+    );
+
+    await client.query(
+      `UPDATE pizzas
+       SET precio = $1::numeric, updated_at = CURRENT_TIMESTAMP
+       WHERE nombre = $2::varchar`,
+      [pizza.precio, pizza.nombre]
+    );
+  }
+
+  await client.query(
+    `UPDATE pizzas
+     SET descripcion = 'Queso mozzarella, champiñones frescos laminados y pollo.',
+         updated_at = CURRENT_TIMESTAMP
+     WHERE nombre = 'Champiñón y pollo familiar'
+       AND descripcion NOT ILIKE '%pollo%'`
+  );
+
+  await client.query(
+    `UPDATE pizzas
+     SET descripcion = REPLACE(descripcion, 'El Patio', 'El Callejón'),
+         updated_at = CURRENT_TIMESTAMP
+     WHERE descripcion LIKE '%El Patio%'`
+  );
+
+  const presentaciones = [
+    ["Hawaiana personal", "Hawaiana familiar", 10000],
+    ["Champiñón y pollo personal", "Champiñón y pollo familiar", 12000],
+    ["Mexicana personal", "Mexicana familiar", 15000],
+    ["Pepperoni personal", "Pepperoni familiar", 12000],
+    ["De la casa personal", "De la casa familiar", 15000],
+  ];
+
+  // La personal hereda imagen, descripción, stock y estado de su familiar.
+  for (const [personal, familiar, precio] of presentaciones) {
+    await client.query(
+      `INSERT INTO pizzas (nombre, descripcion, precio, stock, imagen_url, categoria, activo)
+       SELECT $1::varchar, descripcion, $2::numeric, stock, imagen_url, categoria, activo
+       FROM pizzas
+       WHERE nombre = $3::varchar
+         AND NOT EXISTS (SELECT 1 FROM pizzas WHERE nombre = $1::varchar)
+       LIMIT 1`,
+      [personal, precio, familiar]
+    );
+  }
+
+  await client.query(
+    `INSERT INTO configuracion (clave, valor)
+     VALUES ($1::varchar, $2::text)
+     ON CONFLICT (clave) DO NOTHING`,
+    [marca, "aplicado"]
+  );
+
+  console.log("Menú con presentaciones familiar y personal aplicado");
 }
 
 module.exports = initDb;
