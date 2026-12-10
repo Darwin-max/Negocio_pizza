@@ -299,7 +299,9 @@ const crearRespuestaPedidoGuardado = (pedidoCreado) => {
     .join("\n");
   const metodo = pedidoCreado.metodo_pago
     ? `\n💳 *Método de pago:* ${pedidoCreado.metodo_pago}${
-        pedidoCreado.metodo_pago === "Nequi" ? " (312 406 0135)" : ""
+        pedidoCreado.metodo_pago === "Transferencia Bancolombia"
+          ? " (ahorros 28790353325)"
+          : ""
       }.`
     : "";
   const solicitudes = pedidoCreado.notas
@@ -310,7 +312,7 @@ const crearRespuestaPedidoGuardado = (pedidoCreado) => {
     pedidoCreado.total
   ).toLocaleString(
     "es-CO"
-  )}${metodo}${solicitudes}\n\n🚚 El costo del domicilio y de cualquier salsa adicional está pendiente de confirmación; por eso el total final puede cambiar. El equipo te confirmará el total final y coordinará contigo el pago y la entrega por este mismo chat.\n\n📲 *Más información:*\nInstagram: https://www.instagram.com/elcallejon_n4496/\nFacebook: https://www.facebook.com/profile.php?id=61595493282153`;
+  )}${metodo}${solicitudes}\n\n🚚 El domicilio es gratis en La Inmaculada fase 1 y fase 2; en otras zonas el equipo confirma el valor. Las salsas adicionales tienen costo. El equipo coordinará contigo el pago y la entrega por este mismo chat.\n\n📲 *Más información:*\nInstagram: https://www.instagram.com/elcallejon_n4496/\nFacebook: https://www.facebook.com/profile.php?id=61595493282153`;
 };
 
 const responderMensaje = async (mensaje, destinatario) => {

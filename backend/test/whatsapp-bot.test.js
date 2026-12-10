@@ -188,13 +188,29 @@ test("reconoce un saludo y ofrece opciones disponibles sin volcar el menú", () 
   assert.doesNotMatch(reply, /Especial/);
 });
 
-test("responde métodos de pago, domicilio, salsa y redes sin inventar valores", () => {
+test("responde métodos de pago, domicilio, salsa, presentaciones y redes", () => {
   const pagos = respuestaAutomatica("¿Qué métodos de pago aceptan?", pizzas);
   assert.match(pagos, /Efectivo/);
-  assert.match(pagos, /Transferencia/);
-  assert.match(pagos, /Nequi: \*312 406 0135\*/);
-  assert.match(respuestaAutomatica("¿Cuánto cuesta el domicilio?", pizzas), /pendientes de confirmación/);
-  assert.match(respuestaAutomatica("¿Puedo pedir más salsa?", pizzas), /precio están pendientes/);
+  assert.match(pagos, /Bancolombia/);
+  assert.match(pagos, /28790353325/);
+  assert.doesNotMatch(pagos, /Nequi/);
+
+  const nequi = respuestaAutomatica("¿Aceptan Nequi?", pizzas);
+  assert.match(nequi, /Ya no recibimos pagos por Nequi/);
+  assert.match(nequi, /Bancolombia/);
+
+  assert.match(
+    respuestaAutomatica("¿Cuánto cuesta el domicilio?", pizzas),
+    /gratis.*La Inmaculada fase 1 y fase 2/
+  );
+  assert.match(
+    respuestaAutomatica("¿Puedo pedir más salsa?", pizzas),
+    /tienen costo/
+  );
+  assert.match(
+    respuestaAutomatica("¿Cuántos pedazos trae la pizza familiar?", pizzas),
+    /6 pedazos/
+  );
 
   const redes = respuestaAutomatica("¿Cuáles son sus redes?", pizzas);
   assert.match(redes, /instagram\.com\/elcallejon_n4496/);
@@ -210,40 +226,146 @@ test("arma un borrador con cantidades de varios productos y calcula el subtotal"
     { pizza_id: 3, cantidad: 1 },
   ]);
   assert.match(resultado.respuesta, /\*Subtotal:\* \*\$88\.000\*/);
-  assert.match(resultado.respuesta, /total final puede cambiar/);
+  assert.match(resultado.respuesta, /domicilio es gratis en La Inmaculada/);
+  assert.match(resultado.respuesta, /salsas adicionales tienen costo/);
 });
 
 test("agrega productos en mensajes separados y registra salsa/pago como solicitudes", () => {
   const primero = procesarConversacion("2 Margarita", pizzas);
   const segundo = procesarConversacion(
-    "Agrega una Pepperoni, una salsa extra y pago por Nequi",
+    "Agrega una Pepperoni, una salsa extra y pago por Bancolombia",
     pizzas,
     primero.pedido
   );
 
   assert.equal(segundo.accion, "guardar");
   assert.equal(segundo.pedido.items.length, 2);
-  assert.equal(segundo.pedido.metodo_pago, "Nequi");
+  assert.equal(segundo.pedido.metodo_pago, "Transferencia Bancolombia");
   assert.match(segundo.pedido.notas.join(" "), /Salsa adicional solicitada/);
-  assert.match(segundo.respuesta, /Nequi \(312 406 0135\)/);
+  assert.match(
+    segundo.respuesta,
+    /Transferencia Bancolombia \(ahorros 28790353325\)/
+  );
   assert.match(segundo.respuesta, /2 × 🍕 \*Margarita\*/);
   assert.match(segundo.respuesta, /1 × 🍕 \*Pepperoni\*/);
 });
 
 test("guarda el pedido solo cuando el cliente lo confirma", () => {
   const borrador = procesarConversacion("una Margarita", pizzas);
-  const pago = procesarConversacion("Nequi", pizzas, borrador.pedido);
+  const pago = procesarConversacion("Bancolombia", pizzas, borrador.pedido);
+  const direccion = procesarConversacion(
+    "Mi dirección es calle 12 # 34-56",
+    pizzas,
+    pago.pedido
+  );
   const confirmado = procesarConversacion(
+    "confirmar pedido",
+    pizzas,
+    direccion.pedido
+  );
+
+  assert.equal(confirmado.accion, "confirmar");
+  assert.equal(confirmado.datosPedido.metodo_pago, "Transferencia Bancolombia");
+  assert.equal(confirmado.datosPedido.direccion, "calle 12 # 34-56");
+  assert.deepEqual(confirmado.datosPedido.pizzas, [
+    { pizza_id: 1, cantidad: 1 },
+  ]);
+});
+
+test("pide la dirección de entrega antes de confirmar el pedido", () => {
+  const borrador = procesarConversacion("una Margarita", pizzas);
+  const pago = procesarConversacion("Bancolombia", pizzas, borrador.pedido);
+  const intento = procesarConversacion(
     "confirmar pedido",
     pizzas,
     pago.pedido
   );
 
+  assert.equal(intento.accion, "guardar");
+  assert.match(intento.respuesta, /dirección de entrega/);
+  assert.match(intento.respuesta, /La Inmaculada fase 1 y fase 2/);
+
+  const direccion = procesarConversacion(
+    "Mi dirección es La Inmaculada fase 1",
+    pizzas,
+    intento.pedido
+  );
+  const confirmado = procesarConversacion(
+    "confirmar pedido",
+    pizzas,
+    direccion.pedido
+  );
+
   assert.equal(confirmado.accion, "confirmar");
-  assert.equal(confirmado.datosPedido.metodo_pago, "Nequi");
-  assert.deepEqual(confirmado.datosPedido.pizzas, [
-    { pizza_id: 1, cantidad: 1 },
-  ]);
+  assert.equal(confirmado.datosPedido.direccion, "La Inmaculada fase 1");
+});
+
+test("captura una dirección escrita sin formato de calle", () => {
+  const borrador = procesarConversacion("una Margarita", pizzas);
+  const pago = procesarConversacion("Bancolombia", pizzas, borrador.pedido);
+  const intento = procesarConversacion(
+    "confirmar pedido",
+    pizzas,
+    pago.pedido
+  );
+
+  const direccion = procesarConversacion(
+    "La Inmaculada fase 2, torre 4 apto 201",
+    pizzas,
+    intento.pedido
+  );
+
+  assert.equal(direccion.accion, "guardar");
+  assert.equal(
+    direccion.pedido.direccion,
+    "La Inmaculada fase 2, torre 4 apto 201"
+  );
+  assert.equal(direccion.pedido.esperando_direccion, false);
+  assert.match(direccion.respuesta, /CONFIRMAR PEDIDO/);
+
+  const confirmado = procesarConversacion(
+    "confirmar pedido",
+    pizzas,
+    direccion.pedido
+  );
+  assert.equal(confirmado.accion, "confirmar");
+  assert.equal(
+    confirmado.datosPedido.direccion,
+    "La Inmaculada fase 2, torre 4 apto 201"
+  );
+});
+
+test("pregunta y guarda la dirección cuando el cliente pide domicilio", () => {
+  const solicitud = procesarConversacion("¿Hacen domicilio?", pizzas);
+
+  assert.equal(solicitud.accion, "guardar");
+  assert.equal(solicitud.pedido.esperando_direccion, true);
+  assert.match(solicitud.respuesta, /dirección de entrega/);
+  assert.match(solicitud.respuesta, /La Inmaculada fase 1 y fase 2/);
+
+  const direccion = procesarConversacion(
+    "La Inmaculada fase 1",
+    pizzas,
+    solicitud.pedido
+  );
+
+  assert.equal(direccion.accion, "guardar");
+  assert.equal(direccion.pedido.direccion, "La Inmaculada fase 1");
+  assert.equal(direccion.pedido.esperando_direccion, false);
+  assert.match(
+    direccion.respuesta,
+    /dirección de entrega en \*La Inmaculada fase 1\*/
+  );
+});
+
+test("no confunde el método de pago con la dirección", () => {
+  const solicitud = procesarConversacion("domicilio", pizzas);
+  const pago = procesarConversacion("efectivo", pizzas, solicitud.pedido);
+
+  assert.equal(pago.pedido.direccion, null);
+  assert.equal(pago.pedido.esperando_direccion, true);
+  assert.equal(pago.pedido.metodo_pago, "Efectivo");
+  assert.match(pago.respuesta, /dirección de entrega/);
 });
 
 test("solicita método de pago antes de aceptar la confirmación del pedido", () => {
@@ -256,8 +378,8 @@ test("solicita método de pago antes de aceptar la confirmación del pedido", ()
 
   assert.equal(intentoConfirmar.accion, "guardar");
   assert.match(intentoConfirmar.respuesta, /Efectivo/);
-  assert.match(intentoConfirmar.respuesta, /Transferencia/);
-  assert.match(intentoConfirmar.respuesta, /Nequi.*312 406 0135/);
+  assert.match(intentoConfirmar.respuesta, /Transferencia a Bancolombia/);
+  assert.match(intentoConfirmar.respuesta, /28790353325/);
   assert.match(intentoConfirmar.respuesta, /CONFIRMAR PEDIDO/);
 });
 
@@ -361,19 +483,21 @@ test("muestra el resumen del borrador cuando el cliente lo pide", () => {
   assert.match(resumen.respuesta, /CONFIRMAR PEDIDO/);
 });
 
-test("responde preguntas frecuentes sin inventar horarios, promociones ni dirección", () => {
-  assert.match(
-    respuestaAutomatica("¿A qué hora abren?", pizzas),
-    /No tengo el horario confirmado/
-  );
+test("responde horario, promociones y ubicación sin inventar la dirección", () => {
+  const horario = respuestaAutomatica("¿A qué hora abren?", pizzas);
+  assert.match(horario, /viernes, sábado, domingo y festivos/);
+  assert.match(horario, /5:00 p\.m\. a 11:30 p\.m\./);
+
   assert.match(
     respuestaAutomatica("¿Cuánto demora mi pedido?", pizzas),
     /confirma el equipo/
   );
+
   assert.match(
     respuestaAutomatica("¿Tienen promociones?", pizzas),
-    /No tengo promociones confirmadas/
+    /promociones y combos vigentes.*página/
   );
+
   assert.match(
     respuestaAutomatica("¿Dónde queda el local?", pizzas),
     /No tengo la dirección del local confirmada/
@@ -382,8 +506,11 @@ test("responde preguntas frecuentes sin inventar horarios, promociones ni direcc
 
 test("no convierte preguntas frecuentes en solicitudes del pedido", () => {
   const domicilio = procesarConversacion("¿Cuánto cuesta el domicilio?", pizzas);
-  assert.equal(domicilio.accion, "ninguna");
-  assert.equal(domicilio.pedido, null);
+  assert.equal(domicilio.accion, "guardar");
+  assert.deepEqual(domicilio.pedido.items, []);
+  assert.deepEqual(domicilio.pedido.notas, []);
+  assert.equal(domicilio.pedido.direccion, null);
+  assert.equal(domicilio.pedido.esperando_direccion, true);
 
   const salsa = procesarConversacion("¿Puedo pedir más salsa?", pizzas);
   assert.equal(salsa.accion, "ninguna");
@@ -395,15 +522,15 @@ test("no convierte preguntas frecuentes en solicitudes del pedido", () => {
 });
 
 test("conserva el método de pago indicado antes de elegir productos", () => {
-  const pago = procesarConversacion("Nequi", pizzas);
+  const pago = procesarConversacion("Bancolombia", pizzas);
 
   assert.equal(pago.accion, "guardar");
-  assert.equal(pago.pedido.metodo_pago, "Nequi");
+  assert.equal(pago.pedido.metodo_pago, "Transferencia Bancolombia");
 
   const pedido = procesarConversacion("una Margarita", pizzas, pago.pedido);
   assert.equal(pedido.accion, "guardar");
-  assert.equal(pedido.pedido.metodo_pago, "Nequi");
-  assert.match(pedido.respuesta, /Nequi \(312 406 0135\)/);
+  assert.equal(pedido.pedido.metodo_pago, "Transferencia Bancolombia");
+  assert.match(pedido.respuesta, /Bancolombia \(ahorros 28790353325\)/);
 });
 
 test("guarda la dirección aunque el cliente no mencione la palabra domicilio", () => {
@@ -422,5 +549,5 @@ test("registra una solicitud de salsa aunque todavía no haya productos", () => 
 
   assert.equal(resultado.accion, "guardar");
   assert.match(resultado.pedido.notas.join(" "), /Salsa adicional/);
-  assert.match(resultado.respuesta, /disponibilidad y el precio están pendientes/i);
+  assert.match(resultado.respuesta, /tienen costo|el equipo confirma el valor/i);
 });

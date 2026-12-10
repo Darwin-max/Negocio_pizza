@@ -14,7 +14,8 @@ const mensajeRedes =
   "📲 *Síguenos y contáctanos*\n📸 Instagram: https://www.instagram.com/elcallejon_n4496/\n📘 Facebook: https://www.facebook.com/profile.php?id=61595493282153";
 const enlaceMenu =
   process.env.WHATSAPP_MENU_URL || "https://darwin-max.github.io/Negocio_pizza/";
-const numeroNequi = "312 406 0135";
+const cuentaBancolombia = "28790353325";
+const zonaDomicilioGratis = "La Inmaculada fase 1 y fase 2";
 const maximoSugerencias = 3;
 
 const pizzaDisponible = (pizza) =>
@@ -173,21 +174,39 @@ const responderInformacion = (mensaje) => {
   const texto = normalizar(mensaje);
   const respuestas = [];
 
-  if (/\b(pago|pagos|pagar|aceptan|acepta|nequi|efectivo|transferencias?)\b/.test(texto)) {
+  if (/\bnequi\b/.test(texto)) {
     respuestas.push(
-      `💳 *Métodos de pago*\n• Efectivo\n• Transferencia\n• Nequi: *${numeroNequi}*\n\nCuando elijas, el equipo te confirma los datos y valida el pago antes de despachar tu pedido.`
+      `💳 *Métodos de pago*\nYa no recibimos pagos por Nequi. Ahora puedes pagar en efectivo o por transferencia a Bancolombia (ahorros *${cuentaBancolombia}*).`
+    );
+  } else if (
+    /\b(pago|pagos|pagar|aceptan|acepta|bancolombia|efectivo|transferencias?)\b/.test(
+      texto
+    )
+  ) {
+    respuestas.push(
+      `💳 *Métodos de pago*\n• Efectivo\n• Transferencia a Bancolombia (ahorros *${cuentaBancolombia}*)\n\nCuando elijas, el equipo te confirma los datos y valida el pago antes de despachar tu pedido.`
     );
   }
 
   if (/\b(domicilio|domicilios|domiciliario|envio|envios|entrega)\b/.test(texto)) {
     respuestas.push(
-      "🛵 *Domicilios*\nEl costo y la cobertura están pendientes de confirmación porque dependen de tu zona. Escríbeme tu barrio o dirección y el equipo te confirma el valor antes de cerrar el pedido."
+      `🛵 *Domicilios*\nEl domicilio es *gratis* en *${zonaDomicilioGratis}*. Si estás en otra zona, el equipo verifica la cobertura y el costo según tu dirección.\n\n¿Cuál es la dirección de entrega? (barrio, calle y número)`
     );
   }
 
   if (/\b(salsa|salsas)\b/.test(texto)) {
     respuestas.push(
-      "🥫 *Salsa adicional*\nPodemos dejar tu solicitud anotada. La disponibilidad y el precio están pendientes de confirmación; el equipo te cuenta al revisar el pedido."
+      "🥫 *Salsa adicional*\nSí, las salsas adicionales tienen costo. El valor te lo confirma el equipo al revisar el pedido."
+    );
+  }
+
+  if (
+    /\b(familiar|personal|presentaciones?|tamanos?|tamaños?|porciones?|pedazos?|rebanadas?|para cuantas personas)\b/.test(
+      texto
+    )
+  ) {
+    respuestas.push(
+      "🍕 *Presentaciones*\nTenemos pizza *familiar* (6 pedazos) y *personal*. Los precios son los de la carta. ¿Cuál prefieres?"
     );
   }
 
@@ -199,7 +218,7 @@ const responderInformacion = (mensaje) => {
 
   if (/\b(horario|horarios|abren|cierran|abierto|cerrado|a que hora)\b/.test(texto)) {
     respuestas.push(
-      "🕒 *Horario*\nNo tengo el horario confirmado en este momento. El equipo puede confirmártelo por aquí antes de que vengas o hagas tu pedido."
+      "🕒 *Horario*\nAbrimos solo *viernes, sábado, domingo y festivos*, de *5:00 p.m. a 11:30 p.m.*"
     );
   }
 
@@ -211,7 +230,7 @@ const responderInformacion = (mensaje) => {
 
   if (/\b(promocion|promociones|descuento|descuentos|oferta|ofertas)\b/.test(texto)) {
     respuestas.push(
-      "🏷️ *Promociones*\nNo tengo promociones confirmadas para hoy. Te comparto el menú con los precios actuales y, si hay alguna novedad, el equipo te la confirma por aquí."
+      `🏷️ *Promociones y combos*\nLas promociones y combos vigentes son los que aparecen en la página: ${enlaceMenu}\n\nSi tienes dudas, el equipo te confirma por aquí.`
     );
   }
 
@@ -353,8 +372,9 @@ const detectarPizzasEnMensaje = (mensaje, pizzas) => {
 const detectarMetodoPago = (mensaje) => {
   const texto = normalizar(mensaje);
   if (/\befectivo\b/.test(texto)) return "Efectivo";
-  if (/\bnequi\b/.test(texto)) return "Nequi";
-  if (/\btransferencias?\b/.test(texto)) return "Transferencia";
+  if (/\b(bancolombia|transferencias?)\b/.test(texto)) {
+    return "Transferencia Bancolombia";
+  }
   return null;
 };
 
@@ -379,6 +399,7 @@ const crearPedidoVacio = () => ({
   notas: [],
   metodo_pago: null,
   direccion: null,
+  esperando_direccion: false,
 });
 
 const normalizarPedidoGuardado = (pedidoGuardado) => {
@@ -397,6 +418,11 @@ const normalizarPedidoGuardado = (pedidoGuardado) => {
     existia: true,
   };
 };
+
+const preguntaDireccionPendiente = (pedido) =>
+  pedido.esperando_direccion && !pedido.direccion
+    ? `🛵 ¿Cuál es la *dirección de entrega*? (barrio, calle y número)\n\nEl domicilio es gratis en ${zonaDomicilioGratis}; en otras zonas el equipo confirma el valor.`
+    : null;
 
 const resumirPedido = (pedido, pizzas) => {
   const items = pedido.items
@@ -430,16 +456,22 @@ const resumirPedido = (pedido, pizzas) => {
     : "";
   const detallePago = pedido.metodo_pago
     ? `💳 *Método de pago:* ${pedido.metodo_pago}${
-        pedido.metodo_pago === "Nequi" ? ` (${numeroNequi})` : ""
+        pedido.metodo_pago === "Transferencia Bancolombia"
+          ? ` (ahorros ${cuentaBancolombia})`
+          : ""
       }`
-    : `💳 *Elige cómo pagar:* Efectivo, transferencia o Nequi (${numeroNequi}).`;
+    : `💳 *Elige cómo pagar:* Efectivo o transferencia a Bancolombia (ahorros ${cuentaBancolombia}).`;
+
+  const cierre =
+    preguntaDireccionPendiente(pedido) ||
+    `✅ Si todo está bien, escribe *CONFIRMAR PEDIDO* para registrarlo.\n➕ También puedes agregar más productos o escribir *CANCELAR PEDIDO*.`;
 
   return {
     items,
     subtotal,
     respuesta: `🧾 *Tu pedido hasta ahora*\n\n${detalle}\n\n💵 *Subtotal:* *${formatearPrecio(
       subtotal
-    )}*${detalleNotas}\n\n${detallePago}\n🚚 El domicilio y los extras se confirman aparte; por eso el total final puede cambiar.\n\n✅ Si todo está bien, escribe *CONFIRMAR PEDIDO* para registrarlo.\n➕ También puedes agregar más productos o escribir *CANCELAR PEDIDO*.`,
+    )}*${detalleNotas}\n\n${detallePago}\n🚚 El domicilio es gratis en ${zonaDomicilioGratis}; en otras zonas el equipo confirma el valor. Las salsas adicionales tienen costo.\n\n${cierre}`,
   };
 };
 
@@ -501,6 +533,63 @@ const procesarConversacion = (mensaje, pizzas, pedidoGuardado) => {
     );
   const solicitaResumen =
     /\b(resumen|mi pedido|que llevo|cuanto llevo|ver pedido)\b/.test(texto);
+
+  if (pedido.esperando_direccion) {
+    const esComando =
+      confirmar ||
+      solicitaResumen ||
+      /\b(menu|menus|carta|opciones)\b/.test(texto);
+    const pareceSaludo =
+      /^(hola|holi|buenas|buenos dias|buenas tardes|buenas noches|hey|saludos|que tal|buen dia)\b/.test(
+        texto
+      );
+    const esCharla =
+      pareceSaludo ||
+      /\b(gracias|adios|chao|hasta luego|nos vemos|quien eres|asesor|asesora)\b/.test(
+        texto
+      );
+
+    if (confirmar) {
+      return {
+        accion: "guardar",
+        pedido,
+        respuesta: preguntaDireccionPendiente(pedido),
+      };
+    }
+
+    if (
+      !esComando &&
+      !info &&
+      !esCharla &&
+      !metodoPago &&
+      !solicitaSalsa &&
+      !solicitaDomicilio &&
+      coincidencias.length === 0 &&
+      texto.length >= 4
+    ) {
+      const direccionIndicada =
+        mensaje.match(/\bmi\s+(?:direccion|dirección)\s+(?:es\s+)?(.+)$/i)?.[1]?.trim() ||
+        mensaje.match(/\b(?:barrio)\s+([\p{L}\p{N}\s.#-]{3,})$/iu)?.[1]?.trim() ||
+        mensaje.match(
+          /\b((?:calle|carrera|cra|cl|diagonal|transversal)\s+[^\n]+)$/i
+        )?.[1]?.trim() ||
+        mensaje.trim();
+      pedido.direccion = direccionIndicada;
+      pedido.esperando_direccion = false;
+      const nota = "Dirección o barrio indicado por el cliente";
+      if (!pedido.notas.includes(nota)) {
+        pedido.notas.push(nota);
+      }
+      return {
+        accion: "guardar",
+        pedido,
+        respuesta:
+          pedido.items.length > 0
+            ? resumirPedido(pedido, pizzas).respuesta
+            : `Listo, dejé anotada la dirección de entrega en *${pedido.direccion}*. Ahora dime qué producto quieres y cuántos para armar el pedido. 🍕`,
+      };
+    }
+  }
 
   if (solicitaQuitar && coincidencias.length > 0) {
     if (pedido.items.length === 0) {
@@ -571,7 +660,7 @@ const procesarConversacion = (mensaje, pizzas, pedidoGuardado) => {
   }
 
   if (solicitaSalsa && !esConsultaInformativa) {
-    const nota = "Salsa adicional solicitada; precio y disponibilidad por confirmar";
+    const nota = "Salsa adicional solicitada; el equipo confirma el valor";
     if (!pedido.notas.includes(nota)) {
       pedido.notas.push(nota);
       cambioPedido = true;
@@ -580,17 +669,23 @@ const procesarConversacion = (mensaje, pizzas, pedidoGuardado) => {
 
   if (direccion && !pedido.direccion) {
     pedido.direccion = direccion;
+    pedido.esperando_direccion = false;
     const nota = "Dirección o barrio indicado por el cliente";
     if (!pedido.notas.includes(nota)) {
       pedido.notas.push(nota);
       cambioPedido = true;
     }
-  } else if (solicitaDomicilio && !esConsultaInformativa) {
-    const nota = "Domicilio solicitado; cobertura y costo por confirmar";
-    if (!pedido.notas.includes(nota)) {
-      pedido.notas.push(nota);
-      cambioPedido = true;
-    }
+  } else if (
+    solicitaDomicilio &&
+    !esConsultaInformativa &&
+    coincidencias.length === 0
+  ) {
+    pedido.esperando_direccion = true;
+    return {
+      accion: "guardar",
+      pedido,
+      respuesta: `🛵 Claro. ¿Cuál es la dirección de entrega? (barrio, calle y número)\n\nEl domicilio es gratis en ${zonaDomicilioGratis}; en otras zonas el equipo confirma el valor.`,
+    };
   }
 
   if (consulta && coincidencias.length > 0) {
@@ -657,7 +752,15 @@ const procesarConversacion = (mensaje, pizzas, pedidoGuardado) => {
       return {
         accion: "guardar",
         pedido,
-        respuesta: `🧾 *Ya casi está listo.*\nAntes de registrarlo, dime cómo prefieres pagar:\n\n• *Efectivo*\n• *Transferencia*\n• *Nequi* al ${numeroNequi}\n\nCuando me lo digas, escribe *CONFIRMAR PEDIDO* y lo dejo registrado.`,
+        respuesta: `🧾 *Ya casi está listo.*\nAntes de registrarlo, dime cómo prefieres pagar:\n\n• *Efectivo*\n• *Transferencia a Bancolombia* (ahorros ${cuentaBancolombia})\n\nCuando me lo digas, escribe *CONFIRMAR PEDIDO* y lo dejo registrado.`,
+      };
+    }
+    if (!pedido.direccion) {
+      pedido.esperando_direccion = true;
+      return {
+        accion: "guardar",
+        pedido,
+        respuesta: preguntaDireccionPendiente(pedido),
       };
     }
     return {
@@ -682,13 +785,23 @@ const procesarConversacion = (mensaje, pizzas, pedidoGuardado) => {
   }
 
   if (info && coincidencias.length === 0) {
-    const notaPedido =
-      pedido.items.length > 0 ? `\n\n${resumenCompacto(pedido)}` : "";
+    if (solicitaDomicilio && !pedido.direccion) {
+      pedido.esperando_direccion = true;
+    }
+    const preguntaDireccion = solicitaDomicilio
+      ? null
+      : preguntaDireccionPendiente(pedido);
+    const notaPedido = preguntaDireccion
+      ? `\n\n${preguntaDireccion}`
+      : pedido.items.length > 0
+        ? `\n\n${resumenCompacto(pedido)}`
+        : "";
     const debeGuardar =
       pedido.items.length > 0 ||
       pedido.notas.length > 0 ||
       Boolean(pedido.direccion) ||
-      Boolean(pedido.metodo_pago);
+      Boolean(pedido.metodo_pago) ||
+      Boolean(pedido.esperando_direccion);
     return {
       accion: debeGuardar ? "guardar" : "ninguna",
       pedido: debeGuardar ? pedido : null,
