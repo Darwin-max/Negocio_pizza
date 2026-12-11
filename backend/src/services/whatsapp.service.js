@@ -505,14 +505,12 @@ const procesarMensaje = async (message) => {
       unsupported: message.unsupported?.type || null,
     });
 
-    // En días sin servicio (lunes a jueves no festivos) solo se envía el aviso.
-    if (!horarioService.esDiaDeServicio()) {
-      await enviarMensaje(
-        destinatario,
-        horarioService.MENSAJE_FUERA_DE_SERVICIO
-      );
+    // Fuera del horario de atención solo se envía el aviso correspondiente.
+    const avisoHorario = horarioService.mensajeFueraDeHorario();
+    if (avisoHorario) {
+      await enviarMensaje(destinatario, avisoHorario);
       await actualizarEstadoMensaje(messageId, "processed");
-      console.info("Aviso de día sin servicio enviado por WhatsApp", {
+      console.info("Aviso de horario enviado por WhatsApp", {
         to: enmascararTelefono(destinatario),
       });
       return;
