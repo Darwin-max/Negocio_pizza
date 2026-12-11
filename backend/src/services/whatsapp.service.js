@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const pool = require("../config/database");
 const pizzaModel = require("../models/pizza.model");
 const pedidoService = require("./pedido.service");
+const horarioService = require("./horario.service");
 const {
   prepararMenuParaIA,
   respuestaAutomatica,
@@ -503,6 +504,19 @@ const procesarMensaje = async (message) => {
         })) || [],
       unsupported: message.unsupported?.type || null,
     });
+
+    // En días sin servicio (lunes a jueves no festivos) solo se envía el aviso.
+    if (!horarioService.esDiaDeServicio()) {
+      await enviarMensaje(
+        destinatario,
+        horarioService.MENSAJE_FUERA_DE_SERVICIO
+      );
+      await actualizarEstadoMensaje(messageId, "processed");
+      console.info("Aviso de día sin servicio enviado por WhatsApp", {
+        to: enmascararTelefono(destinatario),
+      });
+      return;
+    }
 
     const respuesta = texto
       ? await responderMensaje(texto, destinatario)
